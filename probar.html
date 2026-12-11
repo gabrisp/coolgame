@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Probar un .coolgame</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 16px; display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 16px; }
+  iframe { width: 100%; height: 80vh; border: 1px solid #ccc; border-radius: 8px; }
+  #log { font: 12px ui-monospace, monospace; white-space: pre-wrap; height: 60vh; overflow: auto; background: #f4f4f4; padding: 8px; }
+  button, input { margin: 4px 0; }
+</style>
+</head>
+<body>
+<main><iframe id="game" sandbox="allow-scripts" title="Juego"></iframe></main>
+<aside>
+  <p>Abre este archivo en el navegador y elige un <code>.coolgame</code>. Funciona como en la app: mismo sandbox, misma CSP, mismos mensajes.</p>
+  <input type="file" id="file" accept=".coolgame,.json">
+  <label>Segundos <input id="secs" type="number" value="60" min="10" max="1200" style="width:5em"></label><br>
+  <button id="end">Enviar «end»</button>
+  <button id="fake">Simular otro jugador</button>
+  <div id="log"></div>
+</aside>
+<script>
+// Same as customDoc() in the app: no-network CSP first, local scripts and styles inlined.
+const CSP = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; media-src data: blob:; form-action 'none'; base-uri 'none'";
+function buildDoc(g) {
+  const file = (ref) => g.files[ref.replace(/^\.\//, '')];
+  const body = (g.files[g.entry || 'index.html'] || '')
+    .replace(/<script\b([^>]*?)\bsrc\s*=\s*["']([^"']+)["']([^>]*)>\s*<\/script>/gi, (m, a, src, b) => { const js = file(src); return js === undefined ? m : '<script' + (a + b).trimEnd() + '>' + js.replace(/<\/script/gi, '<\\/script') + '</scr' + 'ipt>'; })
+    .replace(/<link\b[^>]*\bhref\s*=\s*["']([^"']+)["'][^>]*>/gi, (m, href) => { const css = /rel\s*=\s*["']?stylesheet/i.test(m) ? file(href) : undefined; return css === undefined ? m : '<style>' + css.replace(/<\/style/gi, '<\\/style') + '</style>'; });
+  const doctype = (/^\s*<!doctype[^>]*>/i.exec(body) || ['<!doctype html>'])[0];
+  return doctype + '<meta http-equiv="Content-Security-Policy" content="' + CSP + '">' + body.slice(/^\s*<!doctype[^>]*>/i.test(body) ? doctype.length : 0);
+}
+const frame = document.getElementById('game');
+const log = (t) => { const l = document.getElementById('log'); l.textContent = t + '\n' + l.textContent; };
+const post = (m) => { log('app → juego ' + JSON.stringify(m)); frame.contentWindow.postMessage(m, '*'); };
+const players = [{ id: 'yo', name: 'Tú' }, { id: 'otro', name: 'Otra persona' }];
+addEventListener('message', (e) => {
+  if (e.source !== frame.contentWindow) return;
+  log('juego → app ' + JSON.stringify(e.data));
+  if (e.data && e.data.type === 'ready') post({ type: 'start', seed: 'prueba-' + Date.now(), config: { duration: Number(document.getElementById('secs').value) }, me: 'yo', players });
+});
+document.getElementById('file').addEventListener('change', async (e) => {
+  const f = e.target.files[0];
+  if (!f) return;
+  try { frame.srcdoc = buildDoc(JSON.parse(await f.text())); document.getElementById('log').textContent = ''; }
+  catch (err) { log('No se pudo leer: ' + err.message); }
+});
+document.getElementById('end').onclick = () => post({ type: 'end' });
+// replays your last «send» as if it came from someone else
+let lastSent = null;
+addEventListener('message', (e) => { if (e.source === frame.contentWindow && e.data && e.data.type === 'send') lastSent = e.data.data; });
+document.getElementById('fake').onclick = () => post({ type: 'message', from: 'otro', data: lastSent ?? {} });
+</script>
+</body>
+</html>

@@ -1,0 +1,8 @@
+{
+  "format": "coolgame/1",
+  "id": "laberinto",
+  "name": "Laberinto",
+  "instructions": "Llega a la salida antes que nadie. Ves a los demás moverse por el mismo laberinto.",
+  "modes": ["solo"],
+  "entry": "index.html"
+}

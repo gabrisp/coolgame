@@ -1,0 +1,10 @@
+{
+  "format": "coolgame/1",
+  "id": "diana",
+  "name": "Diana",
+  "instructions": "Toca el círculo naranja tantas veces como puedas antes de que acabe el tiempo.",
+  "modes": [
+    "solo"
+  ],
+  "entry": "index.html"
+}
