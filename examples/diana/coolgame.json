@@ -2,9 +2,25 @@
   "format": "coolgame/1",
   "id": "diana",
   "name": "Diana",
-  "instructions": "Toca el círculo naranja tantas veces como puedas antes de que acabe el tiempo.",
+  "instructions": "Toca el círculo tantas veces como puedas antes de que acabe el tiempo.",
   "modes": [
     "solo"
   ],
-  "entry": "index.html"
+  "entry": "index.html",
+  "settings": [
+    {
+      "key": "size",
+      "label": "Tamaño del círculo (px)",
+      "type": "number",
+      "default": 64,
+      "min": 32,
+      "max": 140
+    },
+    {
+      "key": "hint",
+      "label": "Texto al empezar",
+      "type": "text",
+      "default": "¡Toca el círculo!"
+    }
+  ]
 }

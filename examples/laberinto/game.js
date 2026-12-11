@@ -1,10 +1,11 @@
 // Laberinto multijugador: el mismo laberinto en cada móvil (sale de la semilla)
 // y cada uno ve a los demás moverse. Gana quien llega antes a la salida.
-const N = 12; // celdas por lado
+let N = 12; // celdas por lado (ajuste «size»)
+let colors = { ink: '#f3f0e8', accent: '#ff6a33', ok: '#2e7d4f', line: 'rgba(120,170,255,.7)' };
 const info = document.getElementById('info');
 const canvas = document.getElementById('maze');
 const ctx = canvas.getContext('2d');
-let walls = null, me = null, others = {}, myId = '', started = 0, done = false;
+let walls = null, me = null, others = {}, myId = '', started = 0, done = false, showOthers = true;
 
 // same seed, same maze on every phone
 function seeded(seed) {
@@ -38,9 +39,9 @@ function draw() {
   if (canvas.width !== px) canvas.width = canvas.height = px;
   const s = px / N;
   ctx.clearRect(0, 0, px, px);
-  ctx.fillStyle = '#2e7d4f';
+  ctx.fillStyle = colors.ok;
   ctx.fillRect((N - 1) * s, (N - 1) * s, s, s); // exit
-  ctx.strokeStyle = '#f3f0e8';
+  ctx.strokeStyle = colors.ink;
   ctx.lineWidth = Math.max(2, s / 10);
   ctx.beginPath();
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
@@ -52,8 +53,8 @@ function draw() {
   }
   ctx.stroke();
   const dot = (p, color) => { ctx.fillStyle = color; ctx.beginPath(); ctx.arc((p.x + 0.5) * s, (p.y + 0.5) * s, s / 3, 0, 7); ctx.fill(); };
-  for (const p of Object.values(others)) dot(p, 'rgba(120,170,255,.7)');
-  dot(me, '#ff6a33');
+  if (showOthers) for (const p of Object.values(others)) dot(p, colors.line);
+  dot(me, colors.accent);
 }
 
 function step(d) {
@@ -90,11 +91,18 @@ addEventListener('resize', () => walls && draw());
 addEventListener('message', (e) => {
   const m = e.data || {};
   if (m.type === 'start') {
+    // the slide's colours and fonts: CSS variables for the page, plain values for the canvas
+    const theme = m.theme || {};
+    for (const [k, v] of Object.entries(theme)) document.documentElement.style.setProperty('--' + k, v);
+    colors = { ...colors, ...Object.fromEntries(Object.entries(theme).filter(([k, v]) => v && k in colors)) };
+    const cfg = m.config || {};
+    N = { 'pequeño': 8, 'mediano': 12, 'grande': 16 }[cfg.size] || 12;
+    showOthers = cfg.showOthers !== false;
     walls = makeMaze(seeded(m.seed));
     myId = m.me;
     me = { x: 0, y: 0 };
     started = Date.now();
-    info.textContent = 'Llega a la casilla verde';
+    info.textContent = 'Llega a la salida, abajo a la derecha';
     draw();
   }
   if (m.type === 'message' && m.from !== myId && m.data && Number.isInteger(m.data.x) && Number.isInteger(m.data.y)) {

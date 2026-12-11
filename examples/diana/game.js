@@ -1,5 +1,6 @@
 // Diana: toca el círculo tantas veces como puedas.
-// The app sends { type: 'start', seed, config, me, players }; we answer { type: 'finish', score } once.
+// The app sends { type: 'start', seed, config, me, players, theme }; we answer { type: 'finish', score } once.
+// config has the duration and this game's own settings (size, hint), set in the editor.
 // Multiplayer: { type: 'send', data } reaches the other players as { type: 'message', from, data }.
 const info = document.getElementById('info');
 const dot = document.getElementById('dot');
@@ -41,11 +42,15 @@ addEventListener('message', (e) => {
   if (m.type === 'start') {
     rand = seeded(m.seed);
     for (const p of m.players || []) names[p.id] = p.name;
-    const seconds = Math.min(Number(m.config && m.config.duration) || 30, 30);
-    info.textContent = '¡Toca el círculo!';
+    // the slide's colours and fonts, as CSS variables
+    for (const [k, v] of Object.entries(m.theme || {})) document.documentElement.style.setProperty('--' + k, v);
+    const cfg = m.config || {};
+    document.documentElement.style.setProperty('--size', (cfg.size || 64) + 'px');
+    const seconds = Number(cfg.duration) || 30;
+    info.textContent = cfg.hint || '¡Toca el círculo!';
     dot.hidden = false;
     move();
-    setTimeout(finish, seconds * 1000);
+    setTimeout(finish, seconds * 1000 - 2000);
   }
   if (m.type === 'message' && m.data && typeof m.data.hits === 'number') {
     best[m.from] = m.data.hits;

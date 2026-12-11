@@ -6,11 +6,11 @@ Este repositorio tiene el formato, la API de mensajes, una página para probar j
 
 | Carpeta / archivo | Qué es |
 |---|---|
-| `examples/diana` | Un jugador: toca el círculo tantas veces como puedas. Enseña `start`, `finish` y `end`, y manda tus aciertos a los demás |
-| `examples/laberinto` | Multijugador: todos en el mismo laberinto (sale de la semilla), cada uno ve a los demás. Gana quien sale antes |
+| `examples/diana` | Toca el círculo tantas veces como puedas. Enseña `start`, `finish` y `end`, los colores de la diapositiva como variables CSS y dos ajustes (tamaño y texto) |
+| `examples/laberinto` | Multijugador: todos en el mismo laberinto (sale de la semilla), cada uno ve a los demás. Gana quien sale antes. Dibuja en `<canvas>` con los colores del tema; ajustes de tamaño y «ver a los demás» |
 | `dist/*.coolgame` | Los ejemplos ya empaquetados: descárgalos e impórtalos tal cual |
 | `pack.mjs` | Empaqueta una carpeta en un `.coolgame` (Node, sin dependencias) |
-| `probar.html` | Abre un `.coolgame` igual que la app (mismo sandbox, mismos mensajes) para probarlo en el ordenador |
+| `probar.html` | Abre un `.coolgame` igual que la app (mismo sandbox, mismos mensajes) para probarlo en el ordenador, con colores y ajustes que puedes cambiar |
 
 ## Empezar
 
@@ -39,6 +39,10 @@ Un JSON:
   "instructions": "Toca el círculo tantas veces como puedas.",
   "modes": ["solo"],
   "entry": "index.html",
+  "settings": [
+    { "key": "size", "label": "Tamaño del círculo (px)", "type": "number", "default": 64, "min": 32, "max": 140 },
+    { "key": "hint", "label": "Texto al empezar", "type": "text", "default": "¡Toca el círculo!" }
+  ],
   "files": {
     "index.html": "<!doctype html>…",
     "style.css": "…",
@@ -55,11 +59,61 @@ Un JSON:
 | `instructions` | opcional, hasta 400 caracteres. Salen en la sala de espera |
 | `modes` | `["solo"]`: todos juegan a la vez, cada uno con su puntuación |
 | `entry` | el `.html` de `files` que se abre. Por defecto `index.html` |
+| `settings` | opcional, hasta 12 ajustes que se cambian en el editor y llegan en `start.config` (ver «Ajustes») |
 | `files` | hasta 20 archivos de texto, 150 000 caracteres en total. Rutas relativas, sin `..` ni `/` al principio |
 
 También se acepta un ZIP con `coolgame.json` (todo menos `files`) y los archivos al lado.
 
 Los `<script src="game.js"></script>` y `<link rel="stylesheet" href="style.css">` que apuntan a archivos del juego se meten dentro de la página al cargarla. Cualquier otra referencia (imágenes por ruta, `import` de módulos) no carga: usa `data:` URL o pon el código en los scripts.
+
+## Ajustes
+
+Cada ajuste aparece en el panel de la diapositiva, en el editor, junto a la duración y los colores. Quien prepara la presentación lo cambia ahí y el juego lo recibe en `start.config.<key>`.
+
+```json
+"settings": [
+  { "key": "size", "label": "Tamaño del laberinto", "type": "choice", "default": "mediano", "options": ["pequeño", "mediano", "grande"] },
+  { "key": "showOthers", "label": "Ver a los demás", "type": "boolean", "default": true },
+  { "key": "rounds", "label": "Rondas", "type": "number", "default": 5, "min": 1, "max": 20 },
+  { "key": "question", "label": "Pregunta", "type": "text", "default": "¿Cuánto mide?" }
+]
+```
+
+| `type` | Campos | En el editor |
+|---|---|---|
+| `number` | `default`; `min` y `max` opcionales | número |
+| `text` | `default`, hasta 200 caracteres | texto |
+| `choice` | `options` (2 a 20 textos) y `default`, que es una de ellas | desplegable |
+| `boolean` | `default` | Sí / No |
+
+`key` son letras y números, empezando por letra. `duration` no vale: ya está siempre (los segundos de la ronda). Una diapositiva nueva empieza con los valores por defecto, y un valor fuera de su ajuste (un número fuera de `min`/`max`, una opción que no existe) llega como el valor por defecto.
+
+## Colores y letras
+
+El juego no elige sus colores: los toma de la presentación. En el editor, la diapositiva del juego tiene «Colores del juego» (fondo, texto, acento, acierto, fallo, líneas), los mismos que los juegos de serie; lo que no se toque sale del fondo, el degradado y el texto de la diapositiva y de las letras del estilo de la presentación. Llega en `start.theme`:
+
+| Campo | Qué es |
+|---|---|
+| `bg` | color de fondo |
+| `background` | valor CSS para `background`: el color o el degradado |
+| `ink` | color del texto |
+| `accent` | color principal: botones, tu jugador, lo que importa |
+| `ok`, `bad` | acierto y fallo |
+| `line` | bordes y separadores |
+| `fontDisplay`, `fontBody` | letras de titulares y de texto |
+
+Para usarlo en CSS, conviértelo en variables al empezar:
+
+```js
+for (const [k, v] of Object.entries(m.theme || {})) document.documentElement.style.setProperty('--' + k, v);
+```
+
+```css
+body { background: var(--background, #10131a); color: var(--ink, #f3f0e8); font-family: var(--fontBody, system-ui); }
+button { background: var(--accent, #ff6a33); }
+```
+
+Pon siempre un valor de reserva (`var(--ink, #fff)`): la página se pinta antes de que llegue `start`. Las fuentes subidas a la presentación no cargan dentro del juego (no hay red); las del sistema sí.
 
 ## API de mensajes
 
@@ -77,7 +131,7 @@ De la app al juego, con `addEventListener('message', (e) => { const m = e.data; 
 
 | Mensaje | Qué trae |
 |---|---|
-| `{ type: 'start', seed, config, me, players }` | Empieza la ronda. `seed` es igual para todos: úsalo para generar el mismo nivel en cada móvil. `config.duration` son los segundos de la ronda. `me` es tu id; `players`, la lista `{ id, name }` de quien juega |
+| `{ type: 'start', seed, config, me, players, theme }` | Empieza la ronda. `seed` es igual para todos: úsalo para generar el mismo nivel en cada móvil. `config.duration` son los segundos de la ronda y el resto de `config`, tus ajustes. `me` es tu id; `players`, la lista `{ id, name }` de quien juega; `theme`, los colores y letras |
 | `{ type: 'message', from, data }` | Lo que otro jugador mandó con `send`. `from` es su id |
 | `{ type: 'end' }` | Queda poco más de un segundo: manda `finish` ya. Lo que no llegue a tiempo no puntúa |
 

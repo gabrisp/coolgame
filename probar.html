@@ -17,6 +17,11 @@
   <p>Abre este archivo en el navegador y elige un <code>.coolgame</code>. Funciona como en la app: mismo sandbox, misma CSP, mismos mensajes.</p>
   <input type="file" id="file" accept=".coolgame,.json">
   <label>Segundos <input id="secs" type="number" value="60" min="10" max="1200" style="width:5em"></label><br>
+  <label>Fondo <input id="bg" type="color" value="#10131a"></label>
+  <label>Texto <input id="ink" type="color" value="#f3f0e8"></label>
+  <label>Acento <input id="accent" type="color" value="#ff6a33"></label>
+  <div id="settings"></div>
+  <button id="restart">Volver a empezar</button>
   <button id="end">Enviar «end»</button>
   <button id="fake">Simular otro jugador</button>
   <div id="log"></div>
@@ -39,14 +44,39 @@ const players = [{ id: 'yo', name: 'Tú' }, { id: 'otro', name: 'Otra persona' }
 addEventListener('message', (e) => {
   if (e.source !== frame.contentWindow) return;
   log('juego → app ' + JSON.stringify(e.data));
-  if (e.data && e.data.type === 'ready') post({ type: 'start', seed: 'prueba-' + Date.now(), config: { duration: Number(document.getElementById('secs').value) }, me: 'yo', players });
+  if (e.data && e.data.type === 'ready') post({ type: 'start', seed: 'prueba-' + Date.now(), config: config(), me: 'yo', players, theme: theme() });
 });
+// what the app sends in start.theme (here only three colours can be chosen)
+const val = (id) => document.getElementById(id).value;
+const theme = () => ({ bg: val('bg'), background: val('bg'), ink: val('ink'), accent: val('accent'), ok: '#3fb27f', bad: '#e5484d', line: 'rgba(127,127,127,.35)', fontDisplay: 'system-ui, sans-serif', fontBody: 'system-ui, sans-serif' });
+// one field per declared setting, like the editor's panel
+let game = null;
+function showSettings() {
+  const box = document.getElementById('settings');
+  box.innerHTML = '';
+  for (const s of game.settings || []) {
+    const label = document.createElement('label');
+    label.textContent = s.label + ' ';
+    let input;
+    if (s.type === 'choice') { input = document.createElement('select'); for (const o of s.options) input.add(new Option(o, o)); input.value = s.default; }
+    else { input = document.createElement('input'); input.type = s.type === 'number' ? 'number' : s.type === 'boolean' ? 'checkbox' : 'text'; if (s.type === 'boolean') input.checked = s.default; else input.value = s.default; }
+    input.dataset.key = s.key; input.dataset.type = s.type;
+    label.append(input); box.append(label, document.createElement('br'));
+  }
+}
+function config() {
+  const c = { duration: Number(val('secs')) };
+  for (const i of document.querySelectorAll('#settings [data-key]')) c[i.dataset.key] = i.dataset.type === 'number' ? Number(i.value) : i.dataset.type === 'boolean' ? i.checked : i.value;
+  return c;
+}
+const load = () => { document.getElementById('log').textContent = ''; frame.srcdoc = buildDoc(game); };
 document.getElementById('file').addEventListener('change', async (e) => {
   const f = e.target.files[0];
   if (!f) return;
-  try { frame.srcdoc = buildDoc(JSON.parse(await f.text())); document.getElementById('log').textContent = ''; }
+  try { game = JSON.parse(await f.text()); showSettings(); load(); }
   catch (err) { log('No se pudo leer: ' + err.message); }
 });
+document.getElementById('restart').onclick = () => game && load();
 document.getElementById('end').onclick = () => post({ type: 'end' });
 // replays your last «send» as if it came from someone else
 let lastSent = null;
